@@ -1,0 +1,218 @@
+
+
+
+{% extends "base.html" %}
+
+{% block title %}Monthly Budget{% endblock %}
+
+{% block content %}
+
+<div class="max-w-3xl mx-auto p-6">
+
+    <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+
+        <h1 class="text-2xl font-bold text-white mb-2">
+            Monthly Budget Tracker
+        </h1>
+
+        <p class="text-slate-400 mb-6">
+            Set your monthly spending limits and manage your expenses.
+        </p>
+
+        <form method="POST" action="{{ url_for('budget') }}">
+
+            <div class="mb-6">
+                <label class="block mb-2 text-slate-300 font-medium">
+                    Select Month
+                </label>
+                <input type="month" name="month"
+                    value="{{ selected_month }}" required
+                    class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 text-white">
+            </div>
+
+            <div class="mb-6">
+                <label class="block mb-2 text-slate-300 font-medium">
+                    Overall Monthly Budget (₹)
+                </label>
+                <input type="number" name="overall"
+                    min="0.01" step="0.01"
+                    value="{{ budget_data.get('Overall', '') }}"
+                    placeholder="Enter overall budget"
+                    class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 text-white">
+            </div>
+
+            <h2 class="text-lg font-semibold text-white mb-4">
+                Category-wise Budgets
+            </h2>
+
+            {% for category in categories %}
+            <div class="mb-4">
+                <label class="block mb-2 text-slate-300">
+                    {{ category }} Budget (₹)
+                </label>
+                <input type="number"
+                    name="budget_{{ category }}"
+                    min="0.01" step="0.01"
+                    value="{{ budget_data.get(category, '') }}"
+                    placeholder="Enter {{ category }} budget"
+                    class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 text-white">
+            </div>
+            {% endfor %}
+
+            <button type="submit"
+                class="w-full mt-6 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold py-3 px-6 rounded-xl">
+                SAVE MONTHLY BUDGET
+            </button>
+
+        </form>
+
+        <!-- Monthly Spending Summary -->
+        <div class="mt-8 border-t border-slate-700 pt-6">
+
+            <h2 class="text-xl font-bold text-white mb-5">
+                Monthly Spending Summary
+            </h2>
+
+            {% set total_actual = namespace(value=0) %}
+
+            {% for category in categories %}
+                {% set total_actual.value = total_actual.value + (actual_data.get(category, 0)|float) %}
+            {% endfor %}
+
+            {% set overall_budget = budget_data.get('Overall', 0)|float %}
+
+            <!-- Overall Summary -->
+            <div class="bg-slate-800 rounded-xl p-5 mb-6">
+
+                <h3 class="text-slate-300 font-medium mb-3">
+                    Overall Budget
+                </h3>
+
+                <p class="text-white text-2xl font-bold">
+                    ₹{{ "%.2f"|format(total_actual.value) }}
+                    <span class="text-sm text-slate-400 font-normal">
+                        spent
+                    </span>
+                </p>
+
+                <p class="text-slate-400 mt-2">
+                    Budget: ₹{{ "%.2f"|format(overall_budget) }}
+                </p>
+
+                {% if overall_budget > 0 %}
+                    {% set overall_percent = total_actual.value / overall_budget * 100 %}
+
+                    <div class="w-full bg-slate-700 rounded-full h-3 mt-4">
+                        <div class="h-3 rounded-full
+                            {% if overall_percent > 100 %}bg-red-500{% else %}bg-sky-500{% endif %}"
+                            style="width: {{ [overall_percent, 100]|min }}%">
+                        </div>
+                    </div>
+
+                    <p class="text-sm mt-2
+                        {% if overall_percent > 100 %}text-red-400{% else %}text-sky-400{% endif %}">
+                        {{ "%.1f"|format(overall_percent) }}% used
+                    </p>
+
+                    <p class="text-sm text-slate-300 mt-2">
+                        {% if total_actual.value > overall_budget %}
+                            Over budget by ₹{{ "%.2f"|format(total_actual.value - overall_budget) }}
+                        {% else %}
+                            Remaining: ₹{{ "%.2f"|format(overall_budget - total_actual.value) }}
+                        {% endif %}
+                    </p>
+                {% else %}
+                    <p class="text-amber-400 text-sm mt-3">
+                        No overall budget set for this month.
+                    </p>
+                {% endif %}
+
+            </div>
+
+            <!-- Category-wise Summary -->
+            <h3 class="text-lg font-semibold text-white mb-4">
+                Category-wise Spending
+            </h3>
+
+            {% for category in categories %}
+
+                {% set category_budget = budget_data.get(category, 0)|float %}
+                {% set category_actual = actual_data.get(category, 0)|float %}
+                {% set remaining = category_budget - category_actual %}
+
+                <div class="bg-slate-800 rounded-xl p-4 mb-4">
+
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-white font-semibold">
+                            {{ category }}
+                        </span>
+
+                        <span class="text-slate-400 text-sm">
+                            ₹{{ "%.2f"|format(category_actual) }}
+                            / ₹{{ "%.2f"|format(category_budget) }}
+                        </span>
+                    </div>
+
+                    {% if category_budget > 0 %}
+
+                        {% set percent = category_actual / category_budget * 100 %}
+
+                        {% if percent > 100 %}
+    {% set status = "Over Budget" %}
+    {% set status_color = "text-red-400" %}
+{% elif percent >= 80 %}
+    {% set status = "Near Limit" %}
+    {% set status_color = "text-amber-400" %}
+{% else %}
+    {% set status = "Within Budget" %}
+    {% set status_color = "text-emerald-400" %}
+{% endif %}
+
+                        <div class="w-full bg-slate-700 rounded-full h-2">
+                            <div class="h-2 rounded-full
+                                {% if percent > 100 %}bg-red-500{% else %}bg-sky-500{% endif %}"
+                                style="width: {{ [percent, 100]|min }}%">
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between mt-2 text-sm">
+
+                            
+
+                            <span class="text-slate-400">
+                                {{ "%.1f"|format(percent) }}% used
+                            </span>
+
+                            <span class="{{ status_color }} font-semibold">
+        {{ status }}
+    </span>
+
+                            {% if remaining < 0 %}
+                                <span class="text-red-400">
+                                    Over budget by ₹{{ "%.2f"|format(remaining|abs) }}
+                                </span>
+                            {% else %}
+                                <span class="text-emerald-400">
+                                    Remaining ₹{{ "%.2f"|format(remaining) }}
+                                </span>
+                            {% endif %}
+
+                        </div>
+
+                    {% else %}
+                        <p class="text-amber-400 text-sm mt-2">
+                            No budget set for this category.
+                        </p>
+                    {% endif %}
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
